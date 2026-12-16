@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAP PM Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="images/logo-icon.svg">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="shell">
+
+    <!-- ===================================================================
+         SIDEBAR NAVIGATION (LEFT RAIL)
+         =================================================================== -->
+    <nav class="rail" aria-label="Modules">
+      <div class="logo">
+        <img src="images/logo-icon.svg" alt="PM Dashboard" width="38" height="38">
+      </div>
+
+      <button type="button" data-tab="rc" data-no="01." data-name="Reliability &amp; Cost" class="on" title="Reliability &amp; Cost" aria-label="Reliability and Cost">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 20h18"/>
+          <path d="M5 15l4-4 3 3 6-7"/>
+        </svg>
+      </button>
+
+      <button type="button" data-tab="mc" data-no="02." data-name="Maintenance Calendar" title="Maintenance Calendar" aria-label="Maintenance Calendar">
+        <svg viewBox="0 0 24 24">
+          <rect x="4" y="5" width="16" height="15" rx="2"/>
+          <path d="M4 10h16M9 3v4M15 3v4"/>
+        </svg>
+      </button>
+
+      <button type="button" data-tab="iv" data-no="03." data-name="Inventory Monitoring" title="Inventory Monitoring" aria-label="Inventory Monitoring">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 8l9-5 9 5v8l-9 5-9-5z"/>
+          <path d="M3 8l9 5 9-5M12 13v8"/>
+        </svg>
+      </button>
+
+      <button type="button" data-tab="rp" data-no="04." data-name="Request PR" title="Request PR" aria-label="Request PR">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 4h2.5l2 11h10.5l2-8H7"/>
+          <circle cx="9.5" cy="19.5" r="1.3"/>
+          <circle cx="16.5" cy="19.5" r="1.3"/>
+        </svg>
+      </button>
+
+      <button type="button" data-tab="sm" data-no="05." data-name="Summary" title="Summary" aria-label="Summary">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="9" rx="1"/>
+          <rect x="14" y="3" width="7" height="5" rx="1"/>
+          <rect x="14" y="12" width="7" height="9" rx="1"/>
+          <rect x="3" y="16" width="7" height="5" rx="1"/>
+        </svg>
+      </button>
+    </nav>
+
+    <!-- ===================================================================
+         MAIN WORKSPACE AREA
+         =================================================================== -->
+    <div class="main">
+      
+      <!-- Top Header & Open Tabs -->
+      <header class="top">
+        <div class="tabs" id="app-tabs" role="group" aria-label="Open menus"></div>
+        <div class="meta"></div>
+      </header>
+
+      <!-- Breadcrumb & Global Refresh -->
+      <div class="crumb">
+        <svg class="ci" viewBox="0 0 24 24">
+          <rect x="5" y="3" width="14" height="18" rx="2"/>
+          <path d="M9 8h6M9 12h6M9 16h4"/>
+        </svg>
+        <span id="app-crumb">Transaction &#9656; 01. Reliability &amp; Cost</span>
+        <span class="src" id="app-src"></span>
+        <button type="button" class="refresh" id="app-refresh" title="Refresh data" aria-label="Refresh data">
+          <svg viewBox="0 0 24 24">
+            <path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Global Library Warning -->
+      <div id="app-warn" class="warn" hidden>
+        Chart.js did not load, so charts are hidden. See README (offline setup).
+      </div>
+
+      <!-- =================================================================
+           01. RELIABILITY & COST (Route: #/reliability-cost)
+           ================================================================= -->
+      <section id="tab-rc" class="pane">
+        <aside class="filters">
+          <h2>
+            <svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
+            <span class="ft">Filters</span>
+          </h2>
+          <label>From <select id="rc-from"></select></label>
+          <label>To <select id="rc-to"></select></label>
+          <label>Site <select id="rc-site"></select></label>
+          <label>Section <select id="rc-sec"></select></label>
+          <button type="button" class="apply" data-apply>
+            <svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
+            FILTER DATA
+          </button>
+        </aside>
+
+        <div class="content">
+          <p class="note" id="rc-note"></p>
+          <div class="kpis" id="rc-kpis"></div>
+
+          <div class="grid2">
+            <div class="card">
+              <div class="ch">
+                Reliability trend
+                <select id="rc-metric">
+                  <option value="ir">IR (%)</option>
+                  <option value="mttr">MTTR (hours)</option>
+                  <option value="mtbf">MTBF (hours)</option>
+                </select>
+              </div>
+              <div class="cv"><canvas id="rc-c1"></canvas></div>
+            </div>
+
+            <div class="card">
+              <div class="ch">IR by section (selected period and site)</div>
+              <div class="cv"><canvas id="rc-c2"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="ch">Breakdown by section</div>
+            <div id="rc-table" class="scroll"></div>
+          </div>
+
+          <div class="card">
+            <div class="ch">Metric definitions (KALKULASI slide)</div>
+            <ul class="defs">
+              <li>Loading Time = working hours - planned stop. Breakdown Time = sum of trouble time of machine-stop troubles. Both come from the Call System KPI sheet, in minutes.</li>
+              <li>IR (%) = Breakdown Time / Loading Time x 100.</li>
+              <li>MTTR (h) = Breakdown Time / Breakdown Frequency.</li>
+              <li>MTBF (h) = Loading Time / Breakdown Frequency.</li>
+              <li>For a period, the times and frequencies are added first, then divided. Change vs previous: the equal-length period just before; IR in percentage points.</li>
+              <li>Maintenance cost: the Call System 2026 file has no cost field, so it shows Unavailable.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           02. MAINTENANCE CALENDAR (Route: #/maintenance-calendar)
+           ================================================================= -->
+      <section id="tab-mc" class="pane mcx" hidden>
+        <div class="content">
+
+          <!-- Tampilan 1: kalender PM + daftar mesin pada tanggal terpilih -->
+          <div id="mcx-cal">
+            <div class="mcx-head">
+              <div>
+                <h1 class="mcx-t">PM Calendar</h1>
+                <div class="mcx-bc">Maintenance / PM Calendar</div>
+              </div>
+              <div class="mcx-act">
+                <button type="button" class="mcx-b" id="mo-imp">Import</button>
+                <button type="button" class="mcx-b" id="mo-exp">Export</button>
+                <button type="button" class="mcx-b pri" id="mo-add">+ Order Baru</button>
+              </div>
+            </div>
+
+            <div class="mcx-grid">
+              <aside class="mcx-side">
+                <div class="mcx-card">
+                  <h3>Planned start date</h3>
+                  <div class="mcx-dt">
+                    <button type="button" class="ib" id="mc-prev" title="Bulan sebelumnya" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+                    <select id="mc-month" aria-label="Month"></select>
+                    <button type="button" class="ib" id="mc-next" title="Bulan berikutnya" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+                  </div>
+                  <select id="mc-year" aria-label="Year"></select>
+                </div>
+                <div class="mcx-card">
+                  <h3>Plant</h3>
+                  <div id="mc-lp"></div>
+                  <h3>Section</h3>
+                  <div id="mc-ls"></div>
+                  <h3>Mesin</h3>
+                  <div class="mcx-cb">
+                    <input id="mc-mq" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="mc-ml" placeholder="Pilih section dulu" disabled>
+                    <ul class="mcx-cl" id="mc-ml" role="listbox" hidden></ul>
+                  </div>
+                </div>
+              </aside>
+
+              <div class="mcx-main">
+                <!-- 1. chart balok -->
+                <div class="card">
+                  <div class="ch" id="mc-c1t">Plan vs actual</div>
+                  <div class="cv"><canvas id="mc-c1"></canvas></div>
+                </div>
+                <!-- 2. empat card -->
+                <div id="mc-kpis" class="mcx-k4"></div>
+                <!-- 3. kalender; klik tanggal -> pop-up order hari itu (js/calphoto.js) -->
+                <div class="mcx-card">
+                  <div class="mcx-bar">
+                    <p class="mcx-month" id="mc-title"></p>
+                    <span class="mcx-scope" id="mc-scope"></span>
+                  </div>
+                  <div id="mc-grid"></div>
+                </div>
+                <!-- 4. daftar order pada bulan yang dipilih (ikut filter di kiri) -->
+                <div class="card">
+                  <div class="ch" id="mc-ttitle">Daftar order maintenance</div>
+                  <div id="mc-table" class="scroll"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tampilan 2: penggunaan sparepart satu mesin (diisi js/mcflow.js) -->
+          <div id="mcx-sp" hidden></div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           03. INVENTORY MONITORING (Route: #/inventory)
+           ================================================================= -->
+      <section id="tab-iv" class="pane" hidden>
+        <aside class="filters">
+          <h2>
+            <svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
+            <span class="ft">Filters</span>
+          </h2>
+          <label>Search <input id="iv-search" placeholder="Material or description"></label>
+          <label>Plant <select id="iv-plant"></select></label>
+          <label>Status <select id="iv-status"></select></label>
+          <label>Category <select id="iv-grp"></select></label>
+          <label>Section <select id="iv-line"></select></label>
+          <label>Machine <select id="iv-mc"></select></label>
+          <button type="button" class="apply" data-apply>
+            <svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
+            FILTER DATA
+          </button>
+        </aside>
+
+        <div class="content">
+          <p class="note" id="iv-count"></p>
+          <div class="kpis" id="iv-kpis"></div>
+          <div class="card">
+            <div id="iv-table" class="scroll tall"></div>
+          </div>
+          <p class="note">Gap = Actual Stock - Minimum Stock. Total value on the cards = Actual Stock x Unit Price (dummy).</p>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           04. REQUEST PR (Route: #/request-pr)
+           ================================================================= -->
+      <section id="tab-rp" class="pane" hidden>
+        <div class="content">
+          <div class="rp-user">
+            <label for="rp-user">User login (demo)</label>
+            <select id="rp-user"></select>
+          </div>
+
+          <!-- Collapsible Request Form Box -->
+          <div class="rp-box">
+            <button type="button" class="rp-head" id="rp-toggle" aria-expanded="true" aria-controls="rp-body">
+              <span>KLIK DISINI UNTUK REQUEST PEMBELIAN BARANG KE ADMIN</span>
+              <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>
+            </button>
+
+            <div class="rp-body" id="rp-body">
+              <div class="rp-form">
+                <!-- Left Column: Form Inputs -->
+                <div class="rp-left">
+                  <div class="rp-f">
+                    <label for="rp-plant">Plant</label>
+                    <select id="rp-plant"></select>
+                  </div>
+
+                  <div class="rp-f">
+                    <label for="rp-material">Material</label>
+                    <div class="rp-cb">
+                      <input id="rp-material" autocomplete="off" placeholder="Ketik kode material atau description" role="combobox" aria-expanded="false" aria-controls="rp-material-list">
+                      <ul class="rp-list" id="rp-material-list" role="listbox" hidden></ul>
+                    </div>
+                    <small class="rp-hint">
+                      Jika master tidak ada, maka pilih NON MASTER<br>
+                      Untuk Jasa, maka pilih SV
+                    </small>
+                  </div>
+
+                  <div class="rp-f" id="rp-desc-wrap" hidden>
+                    <label for="rp-desc">Deskripsi material (NON MASTER / SV)</label>
+                    <input id="rp-desc" autocomplete="off" placeholder="Tulis nama / description material">
+                  </div>
+
+                  <div class="rp-row3">
+                    <div class="rp-f">
+                      <label for="rp-machine">Nomor Mesin</label>
+                      <div class="rp-cb">
+                        <input id="rp-machine" autocomplete="off" placeholder="Ketik nomor mesin" role="combobox" aria-expanded="false" aria-controls="rp-machine-list">
+                        <ul class="rp-list" id="rp-machine-list" role="listbox" hidden></ul>
+                      </div>
+                    </div>
+
+                    <div class="rp-f">
+                      <label for="rp-mstatus">Status Mesin</label>
+                      <select id="rp-mstatus"></select>
+                    </div>
+
+                    <div class="rp-f">
+                      <label for="rp-use">Pemakaian Untuk Tanggal</label>
+                      <input id="rp-use" class="rp-date" data-clear="1" readonly placeholder="Pilih Tanggal">
+                    </div>
+                  </div>
+
+                  <div class="rp-row3">
+                    <div class="rp-f">
+                      <label for="rp-unit">Satuan</label>
+                      <select id="rp-unit"></select>
+                    </div>
+
+                    <div class="rp-f">
+                      <label for="rp-qty">Quantity</label>
+                      <input id="rp-qty" inputmode="numeric" autocomplete="off" maxlength="9">
+                    </div>
+
+                    <div class="rp-f">
+                      <label for="rp-status">Status</label>
+                      <select id="rp-status"></select>
+                    </div>
+                  </div>
+
+                  <button type="button" class="rp-add" id="rp-add">TAMBAH REQUEST BARU</button>
+                  <p class="rp-msg" id="rp-msg" role="status"></p>
+                </div>
+
+                <!-- Right Column: Stock Info & Remarks -->
+                <div class="rp-right">
+                  <div class="rp-stock">
+                    <div><span>Stok Cikarang</span><b id="rp-s-ckr">0</b></div>
+                    <div><span>Stok Karawang</span><b id="rp-s-krw">0</b></div>
+                    <div><span>Standar Stok</span><b id="rp-s-std">0</b></div>
+                  </div>
+
+                  <div class="rp-f">
+                    <label for="rp-note">KETERANGAN</label>
+                    <textarea id="rp-note" rows="6"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filter & Action Controls -->
+          <p class="rp-info">Silakan pilih tanggal dibawah untuk mem-filter data yang di inginkan</p>
+          <div class="rp-dates">
+            <div class="rp-f">
+              <label for="rp-from">Tanggal Dari</label>
+              <input id="rp-from" class="rp-date" data-clear="1" readonly placeholder="Pilih Tanggal">
+            </div>
+            <div class="rp-f">
+              <label for="rp-to">Tanggal Sampai</label>
+              <input id="rp-to" class="rp-date" data-clear="1" readonly placeholder="Pilih Tanggal">
+            </div>
+          </div>
+
+          <div class="rp-btns">
+            <button type="button" class="rp-b blue" id="rp-refresh">Refresh</button>
+            <button type="button" class="rp-b dark" id="rp-sap">Excel to SAP</button>
+            <button type="button" class="rp-b green" id="rp-export">Export Excel</button>
+          </div>
+
+          <p class="note" id="rp-count"></p>
+          <div class="rp-tw" id="rp-table"></div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           05. SUMMARY (Route: #/summary)
+           ================================================================= -->
+      <section id="tab-sm" class="pane" hidden>
+        <div class="content" id="sm-root"></div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       SCRIPTS (Urutan tidak boleh diubah: ui.js harus sebelum calphoto.js)
+       ===================================================================== -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.4.0/Chart.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="js/dummy.js"></script>
+  <script src="js/mcext.js"></script>
+  <script src="js/mcmat.js"></script>
+  <script src="js/mcorders.js"></script>
+  <script src="js/sheets.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/summary.js"></script>
+  <script src="js/calphoto.js"></script>
+  <script src="js/mcflow.js"></script>
+  <script src="js/request-pr.js"></script>
+</body>
+</html>
