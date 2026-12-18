@@ -665,3 +665,10 @@ table.rp-t{font-size:13px;font-weight:700}
 @media (max-width:1000px){.mcx-k4{grid-template-columns:1fr 1fr}}
 .cd-a .rp-b:not(.blue){background:#fff;color:var(--brand-dk);border:1px solid var(--line)}
 .cd-a .rp-b:not(.blue):hover{background:var(--brand-lt)}
+
+/* ---------- 14. Maintenance Calendar: halaman Detail Order ---------- */
+.cd-r[data-open]{cursor:pointer}
+.cd-r[data-open]:hover{background:var(--brand-lt)}
+#od-b{padding:0;border:0;background:none}
+#od-b .cp-blk{margin-bottom:0}
+#od-m{margin:8px 0 0;color:#c62828;font-size:13px;font-weight:700;min-height:18px}

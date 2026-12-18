@@ -550,7 +550,7 @@
       k: 'detail',
       l: 'Detail',
       f: function (r) {
-        return '<button type="button" class="rp-b blue" data-detail="' + escapeHtml(r.order) + '">Detail / Remark</button>';
+        return '<button type="button" class="rp-b blue" data-detail="' + escapeHtml(r.order) + '">Detail</button>';
       }
     }
   ];
