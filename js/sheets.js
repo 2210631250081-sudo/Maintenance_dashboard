@@ -58,9 +58,10 @@ function date(s) {
 /* ---------- Finding the columns ----------
    Each field has the column title the dashboard expects (h), the column position used when the title row cannot be found (i, 0 = column A),
    and req = the title row must contain it. Titles are compared without capitals and extra spaces. */
-var ORD_FIELDS = [{ k: 'order', h: 'order', i: 1, req: 1 }, { k: 'equipmentNo', h: 'equipment_no', i: 2, req: 1 }, { k: 'type', h: 'type_order', i: 3, req: 1 },
-  { k: 'description', h: 'description', i: 4 }, { k: 'plannedStart', h: 'planned_start', i: 5, req: 1 }, { k: 'plant', h: 'plant', i: 6, req: 1 },
-  { k: 'finish', h: 'finish', i: 7 }, { k: 'range', h: 'range', i: 8 }, { k: 'status', h: 'status', i: 9 }, { k: 'machineName', h: 'machine_name', i: 10 }, { k: 'factory', h: 'factory', i: 11 }, { k: 'line', h: 'line', i: 12 }, { k: 'section', h: 'section', i: 13 }];
+/* Kolom B-L di tab Maintenance_Kalender. 'alt' = judul lain yang juga diterima. type_order tidak wajib (i: -1 = tidak ada di susunan sekarang). */
+var ORD_FIELDS = [{ k: 'order', h: 'order', i: 1, req: 1 }, { k: 'equipmentNo', h: 'no machine', alt: 'equipment_no', i: 2, req: 1 }, { k: 'type', h: 'type_order', i: -1 },
+  { k: 'description', h: 'description', i: 3 }, { k: 'plannedStart', h: 'planned_start', i: 4, req: 1 }, { k: 'plant', h: 'plant', i: 5, req: 1 },
+  { k: 'finish', h: 'finish', i: 6 }, { k: 'range', h: 'range', i: 7 }, { k: 'status', h: 'status', i: 8 }, { k: 'machineName', h: 'machine_name', i: 9 }, { k: 'factory', h: 'factory', i: 10 }, { k: 'line', h: 'line', i: 11 }, { k: 'section', h: 'section', i: -1 }];
 var MAT_FIELDS = [{ k: 'plant', h: 'plant', i: 1, req: 1 }, { k: 'material', h: 'material', i: 2, req: 1 }, { k: 'description', h: 'description', i: 3 },
   { k: 'min', h: 'minimum stock', i: 4, req: 1 }, { k: 'max', h: 'maximum stock', i: 5, req: 1 }, { k: 'actual', h: 'actual stock', i: 6, req: 1 }, { k: 'price', h: 'unit price', i: 8 }, { k: 'group', h: 'material group', i: 9 }, { k: 'machine', h: 'machine_no', i: 10 }, { k: 'section', h: 'section', i: 11 }];
 /* Looks for the title row in the first 10 rows. Found = columns by title, data starts below it. Not found = columns by position, data starts at row 1. */
@@ -70,6 +71,7 @@ function layout(rows, fields) {
     titles = rows[r].map(norm); cols = {}; ok = true;
     for (i = 0; i < fields.length; i++) {
       f = fields[i]; cols[f.k] = titles.indexOf(f.h);
+      if (cols[f.k] < 0 && f.alt) cols[f.k] = titles.indexOf(f.alt);
       if (f.req && cols[f.k] < 0) ok = false;
     }
     if (ok) return { cols: cols, start: r + 1, byTitle: true };
@@ -98,7 +100,7 @@ function toOrders(rows) {
     d = date(cell(r, c.plannedStart));
     o = { order: cell(r, c.order), equipmentNo: cell(r, c.equipmentNo), type: cell(r, c.type), plannedStart: d, plant: cell(r, c.plant), description: cell(r, c.description) || null,
       finish: date(cell(r, c.finish)), range: cell(r, c.range) || null, status: status(cell(r, c.status)), machineName: cell(r, c.machineName) || null, factory: cell(r, c.factory) || null, line: cell(r, c.line) || null, section: cell(r, c.section) || null };
-    if (!o.order || !o.equipmentNo || !o.type || !o.plant || !d) { skipped++; continue; }
+    if (!o.order || !o.equipmentNo || !o.plant || !d) { skipped++; continue; }
     out.push(o);
   }
   return { rows: out, skipped: skipped, byTitle: L.byTitle };

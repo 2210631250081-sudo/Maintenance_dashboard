@@ -271,7 +271,7 @@ function importForm() {
     'Machine: nomor atau nomor + nama (12194 atau 12194 CNC LATHE). Description: Annual Check Machine / Calibration / Penggantian Meshbelt / Penggantian Filter Dust Collector, atau tulis sendiri pekerjaannya (menjadi Other). ' +
     'Status: Planned (kosong), In Progress (perlu Actual Start), atau Completed (perlu Actual Start dan Actual Finish); Cancelled lewat Cancel order di pop-up Detail. ' +
     'Tanggal boleh 2026-12-20 atau 20/12/2026. Order yang sudah ada (nomor sama, atau mesin + Planned Start + Description sama) dilewati.</p>' +
-    '<p><button type="button" class="rp-b" id="mo-tpl">Unduh template CSV</button></p>' +
+    '<p><button type="button" class="rp-b blue" id="mo-tpl">Unduh template CSV</button></p>' +
     '<p><input type="file" id="mo-file" accept=".xlsx,.xls,.csv"></p><div class="mo-m" id="mo-m"></div>');
   $('mo-tpl').onclick = template;
   $('mo-file').onchange = function () { if (this.files[0]) onFile(this.files[0]); this.value = ''; };

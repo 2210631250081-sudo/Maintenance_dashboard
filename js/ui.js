@@ -1107,6 +1107,30 @@
     });
   }
 
+  function syncExtraSheets() {
+    var SheetData = window.SheetData;
+    if (!SheetData.loadExtra) return;
+
+    SheetData.loadExtra(function (extraErr, extraChanged) {
+      var statusEl = $('app-src');
+      var suffix = extraErr
+        ? ' | Reliability and Summary tabs: copy from js/data.js and js/dummy.js (' + extraErr.message + ')'
+        : ' | Reliability and Summary tabs: Google Sheets';
+
+      statusEl.textContent += suffix;
+      statusEl.title = statusEl.textContent;
+      if (extraErr) statusEl.className = 'src bad';
+
+      if (extraChanged) {
+        refreshReliabilityFilters();
+        populateSelectPreserve($('iv-mc'), getMachineOptions(), 'All machines');
+        refreshDynamicDataFilters();
+        if (window.Summary) window.Summary.reset();
+        PAGE_RENDERERS[state.activeTab]();
+      }
+    });
+  }
+
   function syncGoogleSheets() {
     var SheetData = window.SheetData;
     if (!SheetData || state.sheetsBusy) return;
@@ -1120,6 +1144,7 @@
           ? 'last good read ' + state.lastGoodSync + ', refresh failed: '
           : 'copy from js/data.js, Google Sheets problem: ';
         setSourceStatus('Calendar and Inventory: ' + prefix + err.message, true);
+        syncExtraSheets();   /* daftar mesin tetap dibaca walaupun order / inventory gagal */
         return;
       }
 
@@ -1150,26 +1175,7 @@
 
       setSourceStatus(statusMsg, ignoredTotal > 0);
 
-      if (SheetData.loadExtra) {
-        SheetData.loadExtra(function (extraErr, extraChanged) {
-          var statusEl = $('app-src');
-          var suffix = extraErr
-            ? ' | Reliability and Summary tabs: copy from js/data.js and js/dummy.js (' + extraErr.message + ')'
-            : ' | Reliability and Summary tabs: Google Sheets';
-
-          statusEl.textContent += suffix;
-          statusEl.title = statusEl.textContent;
-          if (extraErr) statusEl.className = 'src bad';
-
-          if (extraChanged) {
-            refreshReliabilityFilters();
-            populateSelectPreserve($('iv-mc'), getMachineOptions(), 'All machines');
-            refreshDynamicDataFilters();
-            if (window.Summary) window.Summary.reset();
-            PAGE_RENDERERS[state.activeTab]();
-          }
-        });
-      }
+      syncExtraSheets();
     });
   }
 
