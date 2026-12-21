@@ -550,115 +550,27 @@
       k: 'detail',
       l: 'Detail',
       f: function (r) {
-        return '<button type="button" class="rp-b blue" data-detail="' + escapeHtml(r.order) + '">Detail</button>';
+        return '<button type="button" class="rp-b blue" data-detail="' + escapeHtml(r.order) + '">Detail / Remark</button>';
       }
     }
   ];
 
-  /* Filter bertingkat: Plant -> Section -> Mesin (tanpa tombol filter; kalender langsung menyesuaikan).
-     Section = kolom Section dari Google Sheet; kalau kosong (salinan offline) dipakai Line mesin. */
-  function mcf() { return state.mcf || (state.mcf = { plant: '', line: '', mach: '' }); }
-  function machNo(o) { return String(o.equipmentNo).slice(-5); }
-  var SEC_FORGING = 'M/ME1 FORGING HT', SEC_F12 = 'M/ME1 FACTORY 1 & 2', SEC_F3 = 'M/ME1 FACTORY 3', SEC_KRW = 'M/ME2 Karawang';
-  var PLANT_SECTIONS = { '6410': [SEC_FORGING, SEC_F12, SEC_F3], '6420': [SEC_KRW] };   /* daftar tetap Plant -> Section */
-  /* Section: dari kolom Section (Google Sheet) kalau ada; kalau kosong (salinan offline) ditentukan dari plant, pabrik dan line mesin */
-  function sectionOf(o) {
-    var m = Dummy.mc[machNo(o)] || [], raw = String(o.section || m[4] || '').toUpperCase().replace(/\s+/g, ' ');
-    if (raw.indexOf('KARAWANG') >= 0) return SEC_KRW;
-    if (raw.indexOf('FORGING') >= 0) return SEC_FORGING;
-    if (raw.indexOf('FACTORY 3') >= 0) return SEC_F3;
-    if (raw.indexOf('FACTORY 1') >= 0) return SEC_F12;
-    if (o.plant === '6420') return SEC_KRW;
-    if (/FORGING|FURNASE|SHOTBLAST|HEAT TREAT|TEMPERING|HOT PRESS|PIERCING|NITRO|HT DIE/.test(String(m[2] || '').toUpperCase())) return SEC_FORGING;
-    return m[1] === 'F3' ? SEC_F3 : SEC_F12;
-  }
-  function mcMachines(plant, line) {
-    var seen = {}, out = [];
-    DemoData.orders.forEach(function (o) {
-      var n = machNo(o);
-      if (o.plant !== plant || sectionOf(o) !== line || seen[n]) return;
-      seen[n] = 1;
-      out.push([n, Dummy.machineLabel(n, o.machineName || (Dummy.mc[n] || [])[0])]);
-    });
-    return out.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
-  }
-  function mcMachLabel() {
-    var f = mcf(), hit = f.mach ? mcMachines(f.plant, f.line).filter(function (m) { return m[0] === f.mach; })[0] : null;
-    return hit ? hit[1] : '';
-  }
-
   function getFilteredOrders() {
-    var f = mcf();
+    var plant = $('mc-plant').value;
+    var status = $('mc-status').value;
+    var query = $('mc-search').value.toLowerCase();
+    var section = $('mc-line').value;
+
     return DemoData.orders.filter(function (order) {
-      return (!f.plant || order.plant === f.plant) &&
-             (!f.line || sectionOf(order) === f.line) &&
-             (!f.mach || machNo(order) === f.mach);
+      var machineNo = String(order.equipmentNo).slice(-5);
+      var orderSection = order.section || (Dummy.mc[machineNo] || [])[4];
+      var searchableText = (order.order + ' ' + order.equipmentNo + ' ' + (order.description || '')).toLowerCase();
+
+      return (!plant || order.plant === plant) &&
+             (!section || orderSection === section) &&
+             (!status || window.OrderStatus(order) === status) &&
+             (!query || searchableText.indexOf(query) >= 0);
     });
-  }
-
-  function renderMcFilters() {
-    var f = mcf(), mq = $('mc-mq');
-    var item = function (kind, v, label, on) {
-      return '<button type="button" class="mcx-it' + (on ? ' on' : '') + '" data-mcf="' + kind + '" data-v="' + escapeHtml(v) + '">' + escapeHtml(label) + '</button>';
-    };
-    $('mc-lp').innerHTML = Object.keys(PLANT_SECTIONS).map(function (p) {
-      return item('plant', p, PLANT_NAMES[p] || p, f.plant === p);
-    }).join('');
-    $('mc-ls').innerHTML = !f.plant ? '<p class="mcx-hint">Pilih plant dulu</p>' :
-      PLANT_SECTIONS[f.plant].map(function (s) {
-        return item('line', s, s, f.line === s);
-      }).join('');
-    mq.disabled = !f.line;
-    mq.placeholder = f.line ? 'Ketik no mesin atau nama' : 'Pilih section dulu';
-    if (document.activeElement !== mq) mq.value = mcMachLabel();
-    $('mc-scope').textContent = [f.plant ? (PLANT_NAMES[f.plant] || f.plant) : 'Semua plant', f.line, mcMachLabel()].filter(Boolean).join(' / ');
-  }
-
-  /* Dropdown mesin dengan kolom ketik: cari berdasarkan nomor atau nama mesin */
-  function renderMcMachineList(query) {
-    var f = mcf(), ul = $('mc-ml');
-    if (!f.line) { ul.hidden = true; return; }
-    var words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
-    var items = mcMachines(f.plant, f.line).filter(function (m) {
-      return words.every(function (w) { return m[1].toLowerCase().indexOf(w) >= 0; });
-    });
-    ul.innerHTML = '<li><button type="button" data-m="">Semua mesin di section ini</button></li>' +
-      items.slice(0, 50).map(function (m) { return '<li><button type="button" data-m="' + escapeHtml(m[0]) + '">' + escapeHtml(m[1]) + '</button></li>'; }).join('') +
-      (items.length > 50 ? '<li class="mcx-hint">Ketik lebih banyak untuk mempersempit</li>' : '') +
-      (items.length ? '' : '<li class="mcx-hint">Mesin tidak ditemukan</li>');
-    ul.hidden = false;
-    $('mc-mq').setAttribute('aria-expanded', 'true');
-  }
-
-  function bindMcFilters() {
-    var mq = $('mc-mq'), ul = $('mc-ml');
-    var pickMachine = function (no) {
-      mcf().mach = no; ul.hidden = true; mq.setAttribute('aria-expanded', 'false');
-      state.calendar.selectedDate = null; mq.blur(); renderCalendarPage();
-    };
-    var onPick = function (e) {
-      var btn = closestByAttr(e.target, 'data-mcf', this);
-      if (!btn) return;
-      var f = mcf(), kind = btn.getAttribute('data-mcf'), v = btn.getAttribute('data-v');
-      if (kind === 'plant') { f.plant = f.plant === v ? '' : v; f.line = ''; f.mach = ''; }
-      else { f.line = f.line === v ? '' : v; f.mach = ''; }
-      state.calendar.selectedDate = null;
-      renderCalendarPage();
-    };
-    $('mc-lp').onclick = onPick;
-    $('mc-ls').onclick = onPick;
-    mq.onfocus = function () { mq.select(); renderMcMachineList(''); };
-    mq.oninput = function () { renderMcMachineList(mq.value); };
-    mq.onblur = function () { ul.hidden = true; mq.setAttribute('aria-expanded', 'false'); mq.value = mcMachLabel(); };
-    mq.onkeydown = function (e) {
-      if (e.key === 'Escape') mq.blur();
-      if (e.key === 'Enter') { var first = ul.querySelector('[data-m]:not([data-m=""])'); if (first) pickMachine(first.getAttribute('data-m')); }
-    };
-    ul.onmousedown = function (e) { e.preventDefault(); };   /* jaga fokus supaya klik item tidak menutup daftar lebih dulu */
-    ul.onclick = function (e) {
-      var b = closestByAttr(e.target, 'data-m', this);
-      if (b) pickMachine(b.getAttribute('data-m'));
-    };
   }
 
   function renderCalendarTile(cls, icon, label, value, unit) {
@@ -711,7 +623,7 @@
 
   /* Kalender biasa: satu baris = 7 kotak tanggal.
      Tiap kotak berisi angka tanggal, total mesin, 5 nama mesin pertama, lalu "+N lainnya". */
-  var CALENDAR_MAX_NAMES = 2;
+  var CALENDAR_MAX_NAMES = 5;
 
   /* Kelompokkan order per mesin (satu mesin bisa punya beberapa order di tanggal yang sama). */
   function groupMachines(list) {
@@ -754,16 +666,19 @@
 
       var namesHtml = machines.slice(0, CALENDAR_MAX_NAMES).map(function (m) {
         var label = escapeHtml(Dummy.machineLabel(m.no, m.name));
-        return '<div class="cd-m st-' + m.status.replace(' ', '') + '" title="' + label + ' | ' + m.status + '">' + label + '</div>';
+        return '<div class="cd-m" title="' + label + ' | ' + m.status + '"><i class="cd-dot st-' + m.status.replace(' ', '') + '"></i>' + label + '</div>';
       }).join('');
 
       var moreHtml = machines.length > CALENDAR_MAX_NAMES
-        ? '<div class="cd-more">+' + (machines.length - CALENDAR_MAX_NAMES) + ' mesin lagi</div>'
+        ? '<div class="cd-more" data-more="' + dateStr + '">+' + (machines.length - CALENDAR_MAX_NAMES) + ' lainnya</div>'
         : '';
 
       return (
         '<div class="' + classes + '" data-d="' + dateStr + '">' +
-          '<div class="cd-top"><span class="gc-n">' + (+dateStr.slice(8)) + '</span></div>' +
+          '<div class="cd-top">' +
+            '<span class="gc-n">' + (+dateStr.slice(8)) + '</span>' +
+            (machines.length ? '<span class="cd-cnt">' + machines.length + ' mesin</span>' : '') +
+          '</div>' +
           namesHtml + moreHtml +
         '</div>'
       );
@@ -772,35 +687,71 @@
     return '<div class="cw">' + cells + '</div>';
   }
 
-  /* Empat card: Total maintenance, Complete (+ plant attainment), Overdue, Reschedule */
+  function renderSelectedDateDetail() {
+    var selectedDate = state.calendar.selectedDate;
+    var activeOrders = selectedDate ? Dummy.covering(selectedDate) : [];
+
+    $('mc-dtitle').textContent = selectedDate ? 'Activities on ' + formatDate(selectedDate) : 'Select a date';
+
+    if (!selectedDate) {
+      $('mc-detail').innerHTML = '<div class="empty">Click a date to see its maintenance orders.</div>';
+      return;
+    }
+
+    if (!activeOrders.length) {
+      $('mc-detail').innerHTML = '<div class="empty">No maintenance activity on this date.</div>';
+      return;
+    }
+
+    var headerHtml = ORDER_COLUMNS.map(function (c) { return '<th>' + c.l + '</th>'; }).join('');
+    var bodyHtml = activeOrders.map(function (row) {
+      var cells = ORDER_COLUMNS.map(function (c) {
+        return '<td>' + (c.f ? c.f(row) : row[c.k]) + '</td>';
+      }).join('');
+      return '<tr>' + cells + '</tr>';
+    }).join('');
+
+    $('mc-detail').innerHTML = '<table class="dt"><tr>' + headerHtml + '</tr>' + bodyHtml + '</table>';
+  }
+
   function renderCalendarKpis(monthSummary) {
-    var completed = 0, overdue = 0, resched = 0, total = monthSummary.total;
+    var completedCount = 0;
+    var overdueCount = 0;
+    var cnt = { 'Planned': 0, 'In Progress': 0, 'Cancelled': 0 };
+
     monthSummary.orders.forEach(function (order) {
       var status = window.OrderStatus(order);
-      if (status === 'Completed') completed++;
-      else if (status === 'Overdue') overdue++;
-      if (window.McExt.resched(order)) resched++;
+      if (status === 'Completed') completedCount++;
+      else if (status === 'Overdue') overdueCount++;
+      else cnt[status]++;
     });
-    var attainment = total ? Math.round(completed / total * 100) : 0;
-    function card(cls, label, value, note) {
-      return '<div class="mcx-kc ' + cls + '"><span>' + label + '</span><b>' + value + '</b><em>' + note + '</em></div>';
-    }
+
+    var attainment = monthSummary.total ? (completedCount / monthSummary.total) : null;
+
     $('mc-kpis').innerHTML =
-      card('', 'Total maintenance', formatNumber(total), 'order bulan ini') +
-      card('g', 'Complete', formatNumber(completed) + ' / ' + formatNumber(total), attainment + '% plant attainment') +
-      card('r', 'Overdue', formatNumber(overdue), 'lewat planned finish') +
-      card('a', 'Reschedule', formatNumber(resched), 'tanggal planned diubah');
+      renderCalendarTile('blue', TILE_ICONS.calendar, 'Total Maintenance', formatNumber(monthSummary.total), 'jobs') +
+      renderCalendarTile('blue', TILE_ICONS.calendar, 'Planned', formatNumber(cnt['Planned']), 'jobs') +
+      renderCalendarTile('amber', TILE_ICONS.calendar, 'In Progress', formatNumber(cnt['In Progress']), 'jobs') +
+      renderCalendarTile('green', TILE_ICONS.check, 'Completed (Actual)', formatNumber(completedCount), 'jobs') +
+      renderCalendarTile('red', TILE_ICONS.warning, 'Overdue / Not Completed', formatNumber(overdueCount), 'jobs') +
+      renderCalendarTile('blue', TILE_ICONS.warning, 'Cancelled', formatNumber(cnt['Cancelled']), 'jobs') +
+      renderCalendarTile(
+        'amber',
+        TILE_ICONS.ring(attainment),
+        'Plan Attainment',
+        attainment == null ? null : formatNumber(attainment * 100, 1) + '%',
+        attainment == null ? 'no orders in this month' : formatNumber(completedCount) + ' of ' + formatNumber(monthSummary.total) + ' planned'
+      );
   }
 
   function renderCalendarPage() {
-    renderMcFilters();
     var filteredOrders = getFilteredOrders();
     var ym = state.calendar.ym;
     var year = +ym.slice(0, 4);
     var monthIdx = +ym.slice(5) - 1;
     var todayIso = getTodayIso();
 
-    var f0 = mcf(), filterSig = [ym, f0.plant, f0.line, f0.mach].join('|');
+    var filterSig = [ym, $('mc-plant').value, $('mc-line').value, $('mc-status').value, $('mc-search').value].join('|');
     if (filterSig !== state.calendarFilterSig) {
       state.calendarFilterSig = filterSig;
       state.tablePages['mc-table'] = 0;
@@ -832,12 +783,13 @@
     }
     $('mc-grid').innerHTML = calendarHtml;
 
+    renderSelectedDateDetail();
+
     var monthSummary = Calc.monthOrders(ym, filteredOrders);
     renderCalendarKpis(monthSummary);
 
-    $('mc-ttitle').textContent = 'Daftar order maintenance - ' + MONTH_NAMES[monthIdx] + ' ' + year;
-    renderTable('mc-table', ORDER_COLUMNS, monthSummary.orders, renderCalendarPage, 'Tidak ada order maintenance yang dimulai pada bulan ini.');
-
+    $('mc-ttitle').textContent = 'Maintenance orders starting in ' + MONTH_NAMES[monthIdx] + ' ' + year;
+    renderTable('mc-table', ORDER_COLUMNS, monthSummary.orders, renderCalendarPage, 'No maintenance orders start in this month.');
 
     /* Plan vs actual: 12 bulan tahun fiskal April - Maret (FY = tahun April mulai; FY2026 = Apr 2026 - Mar 2027).
        Plan = order yang Start-nya di bulan itu. Actual = dari order itu, yang berstatus Completed. */
@@ -873,7 +825,7 @@
     state.calendar.ym = iso.slice(0, 7);
     state.calendar.selectedDate = iso;
     if (orderNo && !getFilteredOrders().some(function (o) { return o.order === orderNo; })) {
-      state.mcf = { plant: '', line: '', mach: '' };
+      $('mc-plant').value = ''; $('mc-line').value = ''; $('mc-status').value = ''; $('mc-search').value = '';
     }
     renderCalendarPage();
   }
@@ -1086,6 +1038,7 @@
 
     var orderPlants = getUniqueSorted(DemoData.orders.map(function (o) { return o.plant; }))
       .map(function (p) { return [p, PLANT_NAMES[p] || p]; });
+    populateSelectPreserve($('mc-plant'), orderPlants, 'All plants');
 
     updateFiscalYearOptions();
   }
@@ -1107,6 +1060,30 @@
     });
   }
 
+  function syncExtraSheets() {
+    var SheetData = window.SheetData;
+    if (!SheetData.loadExtra) return;
+
+    SheetData.loadExtra(function (extraErr, extraChanged) {
+      var statusEl = $('app-src');
+      var suffix = extraErr
+        ? ' | Reliability and Summary tabs: copy from js/data.js and js/dummy.js (' + extraErr.message + ')'
+        : ' | Reliability and Summary tabs: Google Sheets';
+
+      statusEl.textContent += suffix;
+      statusEl.title = statusEl.textContent;
+      if (extraErr) statusEl.className = 'src bad';
+
+      if (extraChanged) {
+        refreshReliabilityFilters();
+        populateSelectPreserve($('iv-mc'), getMachineOptions(), 'All machines');
+        refreshDynamicDataFilters();
+        if (window.Summary) window.Summary.reset();
+        PAGE_RENDERERS[state.activeTab]();
+      }
+    });
+  }
+
   function syncGoogleSheets() {
     var SheetData = window.SheetData;
     if (!SheetData || state.sheetsBusy) return;
@@ -1120,6 +1097,7 @@
           ? 'last good read ' + state.lastGoodSync + ', refresh failed: '
           : 'copy from js/data.js, Google Sheets problem: ';
         setSourceStatus('Calendar and Inventory: ' + prefix + err.message, true);
+        syncExtraSheets();   /* daftar mesin tetap dibaca walaupun order / inventory gagal */
         return;
       }
 
@@ -1150,26 +1128,7 @@
 
       setSourceStatus(statusMsg, ignoredTotal > 0);
 
-      if (SheetData.loadExtra) {
-        SheetData.loadExtra(function (extraErr, extraChanged) {
-          var statusEl = $('app-src');
-          var suffix = extraErr
-            ? ' | Reliability and Summary tabs: copy from js/data.js and js/dummy.js (' + extraErr.message + ')'
-            : ' | Reliability and Summary tabs: Google Sheets';
-
-          statusEl.textContent += suffix;
-          statusEl.title = statusEl.textContent;
-          if (extraErr) statusEl.className = 'src bad';
-
-          if (extraChanged) {
-            refreshReliabilityFilters();
-            populateSelectPreserve($('iv-mc'), getMachineOptions(), 'All machines');
-            refreshDynamicDataFilters();
-            if (window.Summary) window.Summary.reset();
-            PAGE_RENDERERS[state.activeTab]();
-          }
-        });
-      }
+      syncExtraSheets();
     });
   }
 
@@ -1212,7 +1171,19 @@
 
   function bindCalendarEvents() {
     populateSelect($('mc-month'), FISCAL_MONTHS.map(function (mm) { return [mm, MONTH_NAMES[+mm - 1]]; }));
-    bindMcFilters();
+    populateSelect($('mc-line'), Dummy.sections.map(function (s) { return [s, s]; }), 'All sections');
+    populateSelect($('mc-status'), [
+      ['Planned', 'Planned (biru)'],
+      ['In Progress', 'In Progress (oranye)'],
+      ['Completed', 'Completed (hijau)'],
+      ['Overdue', 'Overdue (merah)'],
+      ['Cancelled', 'Cancelled (abu-abu)']
+    ], 'All statuses');
+
+    ['mc-plant', 'mc-line', 'mc-status'].forEach(function (id) {
+      $(id).onchange = renderCalendarPage;
+    });
+    $('mc-search').oninput = renderCalendarPage;
 
     $('mc-month').onchange = $('mc-year').onchange = function () {
       var monthVal = $('mc-month').value;
@@ -1237,11 +1208,20 @@
     };
 
     $('mc-grid').onclick = function (e) {
+      var moreChip = closestByAttr(e.target, 'data-more', this);
       var dayCell = closestByAttr(e.target, 'data-d', this);
       if (!dayCell) return;
+
       state.calendar.selectedDate = dayCell.getAttribute('data-d');
       renderCalendarPage();
-      window.CalDayPop(state.calendar.selectedDate);
+
+      if (moreChip) {
+        /* "+N lainnya": langsung ke bagian Activities on, tanpa pop-up */
+        $('mc-dtitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (window.CalDayPop) {
+        /* klik tanggal: pop-up daftar mesin (calphoto.js) */
+        window.CalDayPop(state.calendar.selectedDate);
+      }
     };
   }
 

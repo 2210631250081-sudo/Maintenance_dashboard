@@ -1,10 +1,9 @@
 /* =====================================================================
    mcorders.js - Menu 02 Maintenance Calendar: transaksi order.
-   - Add Order (satu per satu) dan Import Excel / CSV (massal), khusus maintenance preventif
-   - Nomor order dibuat otomatis berurutan (PM-00001, PM-00002, ...) supaya tidak pernah ganda
-   - Status SAP per order: Created / Release / TECO (diubah di pop-up Detail)
-   - Tersinkronisasi dengan Google Sheets (tab Order_Baru) lewat window.SheetPost
-   Disimpan juga di localStorage browser ini sebagai cache.
+     - Add Order (satu per satu) dan Import Excel / CSV (massal), khusus maintenance preventif
+     - Nomor order dibuat otomatis berurutan (PM-00001, PM-00002, ...) supaya tidak pernah ganda
+     - Status SAP per order: Created / Release / TECO (diubah di pop-up Detail)
+   Disimpan di localStorage browser ini (demo, belum ada backend).
    Order dari Google Sheets tidak diubah: order input digabung lewat DemoData.orders.
    Bergantung pada: DemoData (data.js), Calc (calc.js), Dummy (dummy.js). Dimuat sebelum sheets.js dan ui.js.
    ===================================================================== */
@@ -102,48 +101,9 @@ function mk(r) {
   } };
 }
 function key(o) { return String(o.equipmentNo).slice(-5) + '|' + o.plannedStart + '|' + String(o.description || '').toLowerCase(); }
-
-/* ---- kirim order ke Google Sheets lewat SheetPost (batch 25 order) ---- */
-function toPayload(o) {
-  return {
-    order: o.order,
-    plant: o.plant,
-    equipment_no: String(o.equipmentNo).slice(-5),
-    machine_name: o.machineName || '',
-    description: o.description || '',
-    range: o.range || '',
-    planned_start: o.plannedStart || '',
-    finish: o.finish || '',
-    actual_start: o.actStart || '',
-    actual_finish: o.actFinish || '',
-    status: o.mstatus || 'Planned'
-  };
-}
-
-function pushOrders(orders) {
-  if (!window.SheetPost || !window.SheetPost.enabled() || !orders.length) return;
-  var batch = 25, i = 0;
-  function next() {
-    var chunk = orders.slice(i, i + batch).map(toPayload);
-    if (!chunk.length) return;
-    i += batch;
-    window.SheetPost.orders(chunk, function (err, res) {
-      if (err) {
-        if (window.console) console.warn('SheetPost.orders gagal: ' + err.message);
-        return;
-      }
-      if (res && res.failed && res.failed.length && window.console) {
-        console.warn('Sebagian order ditolak Sheets:', res.failed);
-      }
-      next();
-    });
-  }
-  next();
-}
-
 /* rows = daftar objek berkunci nama kolom. Nomor order kosong = dibuat otomatis berurutan. */
 function addMany(rows) {
-  var have = {}, seen = {}, backup = local.slice(), seq = lastSeq(), addedObjs = [], res = { added: 0, dup: 0, bad: [], nos: [] };
+  var have = {}, seen = {}, backup = local.slice(), seq = lastSeq(), res = { added: 0, dup: 0, bad: [], nos: [] };
   merged().forEach(function (o) { have[String(o.order)] = 1; seen[key(o)] = 1; });
   rows.forEach(function (r, i) {
     var m = mk(r), o;
@@ -152,15 +112,11 @@ function addMany(rows) {
     if (o.order && have[o.order]) { res.dup++; return; }
     if (seen[key(o)]) { res.dup++; return; }
     if (!o.order) { do { seq++; o.order = fmtNo(seq); } while (have[o.order]); }
-    have[o.order] = 1; seen[key(o)] = 1; local.push(o); addedObjs.push(o); res.nos.push(o.order); res.added++; forget(o.order); window.McExt.log(o.order, 'Order dibuat');
+    have[o.order] = 1; seen[key(o)] = 1; local.push(o); res.nos.push(o.order); res.added++; forget(o.order); window.McExt.log(o.order, 'Order dibuat');
   });
   if (res.added) window.McExt.flush();
-  if (res.added && !write(KO, local)) {
-    local = backup; res.added = 0; res.nos = []; addedObjs = [];
-    res.bad.push('Penyimpanan browser penuh, tidak ada order yang tersimpan.');
-  }
+  if (res.added && !write(KO, local)) { local = backup; res.added = 0; res.nos = []; res.bad.push('Penyimpanan browser penuh, tidak ada order yang tersimpan.'); }
   cache = null;
-  if (addedObjs.length) pushOrders(addedObjs);
   return res;
 }
 
@@ -271,44 +227,17 @@ function importForm() {
     'Machine: nomor atau nomor + nama (12194 atau 12194 CNC LATHE). Description: Annual Check Machine / Calibration / Penggantian Meshbelt / Penggantian Filter Dust Collector, atau tulis sendiri pekerjaannya (menjadi Other). ' +
     'Status: Planned (kosong), In Progress (perlu Actual Start), atau Completed (perlu Actual Start dan Actual Finish); Cancelled lewat Cancel order di pop-up Detail. ' +
     'Tanggal boleh 2026-12-20 atau 20/12/2026. Order yang sudah ada (nomor sama, atau mesin + Planned Start + Description sama) dilewati.</p>' +
-    '<p><button type="button" class="rp-b" id="mo-tpl">Unduh template CSV</button></p>' +
+    '<p><button type="button" class="rp-b blue" id="mo-tpl">Unduh template CSV</button></p>' +
     '<p><input type="file" id="mo-file" accept=".xlsx,.xls,.csv"></p><div class="mo-m" id="mo-m"></div>');
   $('mo-tpl').onclick = template;
   $('mo-file').onchange = function () { if (this.files[0]) onFile(this.files[0]); this.value = ''; };
 }
 
-/* ---- dipakai calphoto.js (pop-up Detail) & sheetspost.js (pull) ---- */
+/* ---- dipakai calphoto.js (pop-up Detail) ---- */
 window.McOrders = {
   refresh: function () { cache = null; },
   find: function (no) { return merged().filter(function (o) { return String(o.order) === String(no); })[0]; },
-  remove: function (no) {
-    local = local.filter(function (o) { return o.order !== no; });
-    write(KO, local); forget(no); window.McExt.flush(); cache = null;
-    if (window.SheetPost && window.SheetPost.enabled()) {
-      window.SheetPost.removeOrder(no, function (err) {
-        if (err && window.console) console.warn('SheetPost.removeOrder gagal: ' + err.message);
-      });
-    }
-  },
-  mergeRemote: function (remoteOrders) {
-    if (!Array.isArray(remoteOrders) || !remoteOrders.length) return;
-    var byNo = {}, changed = false;
-    local.forEach(function (o) { byNo[String(o.order)] = 1; });
-    remoteOrders.forEach(function (r) {
-      if (!r || !r.order || byNo[String(r.order)]) return;
-      var m = mk(r);
-      if (!m.err && m.o) {
-        local.push(m.o);
-        byNo[String(m.o.order)] = 1;
-        changed = true;
-      }
-    });
-    if (changed) {
-      write(KO, local);
-      cache = null;
-      if (window.McApp && window.McApp.render) window.McApp.render();
-    }
-  },
+  remove: function (no) { local = local.filter(function (o) { return o.order !== no; }); write(KO, local); forget(no); window.McExt.flush(); cache = null; },
   deleteHtml: function (o) {
     return o.local && window.McExt.can('add') ? '<div class="cp-info"><button type="button" class="rp-b" data-delo="' + esc(o.order) + '">Hapus order</button></div>' : '';
   }
