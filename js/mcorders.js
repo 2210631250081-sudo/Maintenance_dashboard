@@ -76,7 +76,7 @@ function descOf(v) {
   return /^other$/i.test(t) ? '' : t;
 }
 function filled(v) { return v !== '' && v != null; }
-function mk(r) {
+function mk(r, remote) {   /* remote = order dari Sheets: status Cancelled boleh, alasan batal ikut dibaca */
   var eq = pickMachine(r.equipment_no) || String(r.equipment_no == null ? '' : r.equipment_no).trim().slice(-5);
   var st = iso(r.planned_start), fi = filled(r.finish) ? iso(r.finish) : '', as = filled(r.actual_start) ? iso(r.actual_start) : '', af = filled(r.actual_finish) ? iso(r.actual_finish) : '';
   var plant = plantCode(r.plant), mc = X.mc[eq], name = mc ? mc[0] : String(r.machine_name || '').trim(), s = parseStatus(r.status), ds = descOf(r.description);
@@ -91,14 +91,15 @@ function mk(r) {
   if (filled(r.actual_finish) && !af) return { err: 'Actual Finish tidak valid' };
   if (af && !as) return { err: 'Actual Finish diisi tetapi Actual Start kosong' };
   if (af && af < as) return { err: 'Actual Finish lebih awal dari Actual Start' };
-  if (s === 'Cancelled') return { err: 'status Cancelled tidak bisa diimpor, pakai Cancel order di pop-up Detail (perlu alasan)' };
+  if (s === 'Cancelled' && !remote) return { err: 'status Cancelled tidak bisa diimpor, pakai Cancel order di pop-up Detail (perlu alasan)' };
   if (s === 'In Progress' && !as) return { err: 'status In Progress memerlukan Actual Start' };
   if (s === 'Completed' && !(as && af)) return { err: 'status Completed memerlukan Actual Start dan Actual Finish' };
   return { o: {
     order: String(r.order == null ? '' : r.order).trim(), equipmentNo: eq, type: mainType(),
     description: ds, plannedStart: st, plant: plant, finish: fi || null, actStart: as, actFinish: af,
     range: String(r.range || '').trim() || null, status: s === 'Completed' ? 'Complete' : 'Overdue / Not Complete', mstatus: s, machineName: name,
-    factory: mc ? mc[1] : null, line: mc ? mc[2] : null, section: null, local: true
+    factory: mc ? mc[1] : null, line: mc ? mc[2] : null, section: null, local: true,
+    cancelReason: remote && s === 'Cancelled' ? String(r.cancel_reason || '').trim() : ''
   } };
 }
 function key(o) { return String(o.equipmentNo).slice(-5) + '|' + o.plannedStart + '|' + String(o.description || '').toLowerCase(); }
@@ -116,8 +117,31 @@ function toPayload(o) {
     finish: o.finish || '',
     actual_start: o.actStart || '',
     actual_finish: o.actFinish || '',
-    status: o.mstatus || 'Planned'
+    status: o.mstatus || 'Planned',
+    cancel_reason: o.cancelReason || ''
   };
+}
+
+/* ---- kirim hasil Edit / Cancel satu order ke tab Order_Baru. Gagal = ditandai belum terkirim, dicoba lagi tiap pull ---- */
+function pushEdit(no, quiet) {
+  var o = merged().filter(function (x) { return String(x.order) === String(no); })[0], P = window.SheetPost;
+  if (!o || !o.local || !P || !P.enabled()) return;
+  window.McExt.pend(no, 1);
+  function fail(err) {
+    if (window.console) console.warn('SheetPost.updateOrder gagal: ' + err.message);
+    if (!quiet) alert('Perubahan order ' + no + ' tersimpan di browser ini, tetapi belum terkirim ke Google Sheets: ' + err.message + '\nAkan dicoba lagi otomatis.');
+  }
+  P.updateOrder(no, { planned_start: o.plannedStart || '', finish: o.finish || '', actual_start: o.actStart || '', actual_finish: o.actFinish || '', status: o.mstatus || 'Planned', description: o.description || '', cancel_reason: o.cancelReason || '' }, function (err, res) {
+    if (err) return fail(err);
+    if (res && res.found === false) {   /* belum ada di Sheets: kirim sebagai order baru */
+      return P.orders([toPayload(o)], function (e2, r2) {
+        if (e2) return fail(e2);
+        if (r2 && r2.failed && r2.failed.length) return fail(new Error(r2.failed[0].error));
+        window.McExt.pend(no, 0);
+      });
+    }
+    window.McExt.pend(no, 0);
+  });
 }
 
 function pushOrders(orders) {
@@ -290,24 +314,33 @@ window.McOrders = {
       });
     }
   },
+  pushEdit: pushEdit,
   mergeRemote: function (remoteOrders) {
     if (!Array.isArray(remoteOrders) || !remoteOrders.length) return;
-    var byNo = {}, changed = false;
-    local.forEach(function (o) { byNo[String(o.order)] = 1; });
+    var at = {}, changed = false, retry = [], KEYS = ['plannedStart', 'finish', 'actStart', 'actFinish', 'mstatus', 'status', 'description', 'cancelReason'];
+    local.forEach(function (o, i) { at[String(o.order)] = i; });
     remoteOrders.forEach(function (r) {
-      if (!r || !r.order || byNo[String(r.order)]) return;
-      var m = mk(r);
-      if (!m.err && m.o) {
-        local.push(m.o);
-        byNo[String(m.o.order)] = 1;
-        changed = true;
+      if (!r || !r.order) return;
+      var no = String(r.order), i = at[no], m = mk(r, 1), o;
+      if (m.err || !m.o) return;
+      if (i == null) {   /* order baru dari Sheets */
+        local.push(m.o); at[no] = local.length - 1; changed = true;
+        return;
       }
+      if (window.McExt.pend(no)) { retry.push(no); return; }   /* perubahan lokal belum terkirim: jangan ditimpa */
+      o = local[i];
+      if (KEYS.every(function (k) { return String(o[k] == null ? '' : o[k]) === String(m.o[k] == null ? '' : m.o[k]); }) && !window.McExt.hasEdit(no)) return;
+      KEYS.forEach(function (k) { o[k] = m.o[k]; });
+      window.McExt.settle(no);
+      changed = true;
     });
     if (changed) {
       write(KO, local);
       cache = null;
       if (window.McApp && window.McApp.render) window.McApp.render();
+      if (window.CalDetailRefresh) window.CalDetailRefresh();
     }
+    retry.forEach(function (no) { pushEdit(no, true); });
   },
   deleteHtml: function (o) {
     return o.local && window.McExt.can('add') ? '<div class="cp-info"><button type="button" class="rp-b" data-delo="' + esc(o.order) + '">Hapus order</button></div>' : '';

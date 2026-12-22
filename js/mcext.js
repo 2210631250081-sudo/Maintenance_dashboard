@@ -53,6 +53,20 @@ function log(no, text) {
 }
 function drop(no) { delete ext[no]; }   /* buang data tambahan (status, History, ...) satu order */
 function flush() { return wr(KE, ext); }
+/* pend: 1 = perubahan order ini belum sampai ke Google Sheets. settle: buang lapisan edit setelah Sheets memegang nilai terbaru (History tetap) */
+function pend(no, v) {
+  var e = ext[no];
+  if (v === undefined) return !!(e && e.pend);
+  if (!e) e = ext[no] = {};
+  if (v) e.pend = 1; else delete e.pend;
+  flush();
+}
+function settle(no) {
+  var e = ext[no];
+  if (!e) return;
+  Object.keys(e).forEach(function (k) { if (k !== 'hist' && k !== 'rs') delete e[k]; });
+  flush();
+}
 function save(no, c, n) {
   var e = ext[no] || (ext[no] = {}), d = [], k;
   for (k in n) if (String(c[k]) !== String(n[k])) { e[k] = n[k]; d.push(LBL[k] + ': ' + (c[k] || '-') + ' \u2192 ' + (n[k] || '-')); }
@@ -113,6 +127,7 @@ function form(o) {
     if (err) { m.className = 'mo-m bad'; m.textContent = err; return; }
     if (!save(o.order, c, n)) { m.className = 'mo-m bad'; m.textContent = 'Penyimpanan browser penuh, perubahan tidak tersimpan.'; return; }
     d.hidden = true; refresh();
+    if (window.McOrders && window.McOrders.pushEdit) window.McOrders.pushEdit(o.order);
   };
 }
 function cancel(o) {
@@ -122,6 +137,7 @@ function cancel(o) {
   if (!r || !r.trim()) return;
   save(o.order, cur(o), { mstatus: 'Cancelled', cancelReason: r.trim() });
   refresh();
+  if (window.McOrders && window.McOrders.pushEdit) window.McOrders.pushEdit(o.order);
 }
 
 /* ---- bagian HTML untuk pop-up Detail (calphoto.js) ---- */
@@ -158,6 +174,6 @@ function exp() {
 
 function init() { if ($('mo-exp')) $('mo-exp').onclick = exp; }
 
-window.McExt = { status: status, rank: RANK, delay: delay, apply: apply, can: can, canEdit: canEdit, form: form, cancel: cancel, log: log, flush: flush, infoHtml: infoHtml, histHtml: histHtml, descHtml: descHtml, descBind: descBind, descVal: descVal, drop: drop, resched: function (o) { return ((ext[o.order] || {}).rs > 0 || (o.origStart && o.origStart !== o.plannedStart)) ? 1 : 0; } };
+window.McExt = { hasEdit: function (no) { var e = ext[no]; return !!e && Object.keys(e).some(function (k) { return k !== 'hist' && k !== 'rs' && k !== 'pend'; }); }, pend: pend, settle: settle, status: status, rank: RANK, delay: delay, apply: apply, can: can, canEdit: canEdit, form: form, cancel: cancel, log: log, flush: flush, infoHtml: infoHtml, histHtml: histHtml, descHtml: descHtml, descBind: descBind, descVal: descVal, drop: drop, resched: function (o) { return ((ext[o.order] || {}).rs > 0 || (o.origStart && o.origStart !== o.plannedStart)) ? 1 : 0; } };
 init();
 })();

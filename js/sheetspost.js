@@ -65,6 +65,10 @@ window.SheetPost = {
   removeOrder: function (order, done) {
     call('POST', { action: 'deleteOrder', order: String(order) }, function (e) { done(e); });
   },
+  /* ubah satu order di tab Order_Baru. fields: planned_start, finish, actual_start, actual_finish, status, description, cancel_reason. done(error, { found }) */
+  updateOrder: function (order, fields, done) {
+    call('POST', { action: 'updateOrder', order: String(order), fields: fields }, function (e, j) { done(e, j); });
+  },
   /* simpan teks remark satu order. done(error) */
   remark: function (order, text, done) {
     call('POST', { action: 'remark', order: String(order), text: text }, function (e) { done(e); });
