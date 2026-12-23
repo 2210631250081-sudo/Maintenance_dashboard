@@ -48,7 +48,7 @@ function spare(o) {
 function draw(msg) {
   var o = window.McOrders.find(cur), n, name;
   if (!o) { back(); return; }
-  n = String(o.equipmentNo).slice(-5);
+  n = window.mcKey(o.equipmentNo);
   name = X.machineLabel(n, o.machineName || (X.mc[n] || [])[0]);
   $('mcx-sp').innerHTML =
     '<div class="mcx-head"><div><div class="mcx-bc"><a href="#" data-back="1">PM Calendar</a> / Detail Order ' + esc(o.order) + '</div>' +

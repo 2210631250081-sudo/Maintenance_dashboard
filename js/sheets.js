@@ -11,7 +11,7 @@ var CFG = {
   orders:    { sheet: 'Maintenance_Kalender', csvUrl: '' },
   materials: { sheet: 'Min_Max_Stok',         csvUrl: '' },
   /* Menu 01 (Callsystem_Reliability) and menu 05 (Summary): several blocks side by side, columns by position (see README). */
-  extras: ['Callsystem_Reliability', 'Summary'].map(function (n) { return { sheet: n, csvUrl: '' }; })
+  extras: ['Callsystem_Reliability', 'Summary', 'Mesin_Utility'].map(function (n) { return { sheet: n, csvUrl: '' }; })
 };
 
 /* ---------- Reading values ---------- */
@@ -189,8 +189,7 @@ S.load = function (cb) {
     get(CFG.materials, function (e2, b) {
       if (e2) return cb(e2);
       var o, m, changed;
-      try { o = toOrders(a.rows); m = toMaterials(b.rows); } catch (e) { return cb(e); }
-      if (!o.rows.length) return cb(new Error('tab ' + CFG.orders.sheet + ' has no valid order rows (' + o.skipped + ' rows ignored)'));
+      try { o = { rows: [], skipped: 0, byTitle: true }; m = toMaterials(b.rows); } catch (e) { return cb(e); }
       if (!m.rows.length) return cb(new Error('tab ' + CFG.materials.sheet + ' has no valid material rows (' + m.skipped + ' rows ignored)'));
       changed = a.sig !== last.orders || b.sig !== last.materials;
       last = { orders: a.sig, materials: b.sig };
@@ -210,16 +209,18 @@ S.loadExtra = function (cb) {
   var got = [], i = 0;
   (function next() {
     if (i >= CFG.extras.length) return apply();
-    get(CFG.extras[i], function (e, a) { if (e) return cb(e); got.push(a); i++; next(); });
+    get(CFG.extras[i], function (e, a) { if (e) { if (i < 2) return cb(e); a = { rows: [], sig: 'none' }; } got.push(a); i++; next(); });   /* tab ke-3 (Mesin_Utility) boleh belum ada */
   })();
   function apply() {
-    var X = window.Dummy, D = window.DemoData, R = got[0].rows, Sm = got[1].rows, mo = [], kp = [], sec = [], mc = {}, pf = {}, wo = [], tg = {}, tm = [], tv = [], sig = got[0].sig + '|' + got[1].sig;
+    var X = window.Dummy, D = window.DemoData, R = got[0].rows, Sm = got[1].rows, mo = [], kp = [], sec = [], mc = {}, pf = {}, wo = [], tg = {}, tm = [], tv = [], sig = got[0].sig + '|' + got[1].sig + '|' + (got[2] ? got[2].sig : '');
     blk(R, 1, 5, function (v) { var m = v[0].slice(0, 7), a = num(v[2]), b = num(v[3]), f = num(v[4]); if (a == null || b == null || f == null) return; if (mo.indexOf(m) < 0) mo.push(m); kp.push({ month: m, section: v[1], load: a, trouble: b, freq: f }); });
     blk(R, 7, 3, function (v) { sec.push({ id: v[0], group: v[1], site: v[2] }); });
     blk(R, 11, 11, function (v) { var n = v.slice(5, 10).map(num); mc[v[0]] = [v[1], v[2], v[3], v[4], v[10]]; if (n.every(function (x) { return x != null; })) pf[v[0]] = n; });
     blk(R, 22, 8, function (v) { var d = num(v[4]), f = num(v[5]); if (d != null && f != null) wo.push({ prod: v[0], section: v[1], line: v[2], mc: v[3], down: d, freq: f, type: v[6], maker: v[7] }); });
     blk(Sm, 1, 3, function (v) { tg[norm(v[0])] = num(v[1]); });
     blk(Sm, 5, 2, function (v) { var n = num(v[1]); if (n != null) { tm.push(v[0]); tv.push(n); } });
+    /* Mesin_Utility: A = Value | B tag/ID | C nama | D factory (F1 F2 F3 SC) | E line | F maker | G range. Tidak menimpa mesin yang sudah ada. */
+    if (got[2]) blk(got[2].rows, 1, 6, function (v) { if (/^(F1|F2|F3|SC)$/.test(v[2]) && /^[A-Za-z0-9][A-Za-z0-9 .\/_-]{0,29}$/.test(v[0]) && !mc[v[0]]) mc[v[0]] = [v[1], v[2], v[3], v[4], '', v[5] || '']; });
     if (!kp.length || !Object.keys(mc).length) return cb(new Error('tab Callsystem_Reliability has no valid rows in the expected columns (KPI from column B, machines from column L, see README)'));
     D.rel = { months: mo.sort(), sections: sec.length ? sec : D.rel.sections, rows: kp };
     Object.keys(pf).forEach(function (m) { if (!mc[m]) delete pf[m]; });

@@ -1,3 +1,5 @@
+/* Kunci mesin: nomor SAP (berakhir 5 angka) dipotong jadi 5 angka terakhir; tag lain (AC 16, P1-1/F2) dipakai utuh. */
+window.mcKey = function (v) { var s = String(v == null ? '' : v).trim(); return /\d{5}$/.test(s) ? s.slice(-5) : s; };
 /* =====================================================================
    mcext.js - Menu 02 Maintenance Calendar: data tambahan per order.
      Priority, Type, Planned/Actual, Status (Planned / In Progress / Completed / Cancelled,
@@ -162,7 +164,7 @@ function exp() {
   var L, wb, hd = ['Plant', 'Order', 'Machine', 'Description', 'Planned Start', 'Planned Finish', 'Planned Days', 'Actual Start', 'Actual Finish', 'Actual Days', 'Delay (hari)', 'Status', 'Remark'];
   if (!window.XLSX) { alert('Pustaka Excel belum termuat (perlu internet).'); return; }
   L = window.McApp.filtered().map(function (o) {
-    var n = String(o.equipmentNo).slice(-5), c = cur(o), dl = delay(o);
+    var n = window.mcKey(o.equipmentNo), c = cur(o), dl = delay(o);
     return [PLANT[o.plant] || o.plant, o.order, window.Dummy.machineLabel(n, o.machineName || (window.Dummy.mc[n] || [])[0]), o.description || '',
       o.plannedStart, o.finish || '', days(o.plannedStart, o.finish || o.plannedStart), o.actStart || '', o.actFinish || '', o.actStart && o.actFinish ? days(o.actStart, o.actFinish) : '',
       dl == null ? '' : dl, status(o), (window.OrderExtra && window.OrderExtra.get(o.order).remark) || o.remark || ''];

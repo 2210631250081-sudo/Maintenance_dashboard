@@ -201,7 +201,7 @@ var mcache = { src: null, list: [] };
 function machines() {
   var o = DD().orders, map = {}, k;
   if (mcache.src === o) return mcache.list;
-  o.forEach(function (x) { var no = String(x.equipmentNo).slice(-5); (map[no] = map[no] || {})[x.plant] = 1; });
+  o.forEach(function (x) { var no = window.mcKey(x.equipmentNo); (map[no] = map[no] || {})[x.plant] = 1; });
   mcache = { src: o, list: Object.keys(map).sort().map(function (no) { return { no: no, plants: Object.keys(map[no]) }; }) };
   return mcache.list;
 }

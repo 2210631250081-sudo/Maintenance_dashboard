@@ -53,7 +53,13 @@ function parseStatus(v) {
   if (/^cancel/.test(v)) return 'Cancelled';
   return 'Planned';
 }
-function pickMachine(v) { var m = /^(\d{5})(\s|$)/.exec(String(v == null ? '' : v).trim()); return m && X.mc[m[1]] ? m[1] : ''; }
+/* nomor mesin dari teks: '74050', '74050 BILLET HEATER', 'AC 16', 'P1-1/F2 WATER SUPPLY'. Yang paling panjang menang; huruf besar/kecil tidak dibedakan. */
+function pickMachine(v) {
+  var s = String(v == null ? '' : v).trim(), m = /^(\d{5})(\s|$)/.exec(s), l = s.toLowerCase(), best = '', k;
+  if (m) return X.mc[m[1]] ? m[1] : '';
+  for (k in X.mc) if (k.length > best.length && (l === k.toLowerCase() || l.indexOf(k.toLowerCase() + ' ') === 0)) best = k;
+  return best;
+}
 /* Semua order di sini preventif. Kolom type di data tetap terisi: tipe yang paling banyak dipakai di data. */
 function mainType() {
   var c = {}, best = '', n = 0;
@@ -77,7 +83,7 @@ function descOf(v) {
 }
 function filled(v) { return v !== '' && v != null; }
 function mk(r, remote) {   /* remote = order dari Sheets: status Cancelled boleh, alasan batal ikut dibaca */
-  var eq = pickMachine(r.equipment_no) || String(r.equipment_no == null ? '' : r.equipment_no).trim().slice(-5);
+  var eq = pickMachine(r.equipment_no) || window.mcKey(r.equipment_no);
   var st = iso(r.planned_start), fi = filled(r.finish) ? iso(r.finish) : '', as = filled(r.actual_start) ? iso(r.actual_start) : '', af = filled(r.actual_finish) ? iso(r.actual_finish) : '';
   var plant = plantCode(r.plant), mc = X.mc[eq], name = mc ? mc[0] : String(r.machine_name || '').trim(), s = parseStatus(r.status), ds = descOf(r.description);
   if (!eq) return { err: 'kolom Machine kosong' };
@@ -102,14 +108,14 @@ function mk(r, remote) {   /* remote = order dari Sheets: status Cancelled boleh
     cancelReason: remote && s === 'Cancelled' ? String(r.cancel_reason || '').trim() : ''
   } };
 }
-function key(o) { return String(o.equipmentNo).slice(-5) + '|' + o.plannedStart + '|' + String(o.description || '').toLowerCase(); }
+function key(o) { return window.mcKey(o.equipmentNo) + '|' + o.plannedStart + '|' + String(o.description || '').toLowerCase(); }
 
 /* ---- kirim order ke Google Sheets lewat SheetPost (batch 25 order) ---- */
 function toPayload(o) {
   return {
     order: o.order,
     plant: o.plant,
-    equipment_no: String(o.equipmentNo).slice(-5),
+    equipment_no: window.mcKey(o.equipmentNo),
     machine_name: o.machineName || '',
     description: o.description || '',
     range: o.range || '',
@@ -247,8 +253,8 @@ function addForm() {
   nextNo();
   window.McExt.descBind('mo');
   $('mo-mc').oninput = function () {   /* Range ikut mesin: isi otomatis dari order lain mesin yang sama */
-    var n = pickMachine(this.value), f = merged().filter(function (o) { return String(o.equipmentNo).slice(-5) === n && o.range; })[0];
-    if (n) $('mo-range').value = f ? f.range : '';
+    var n = pickMachine(this.value), f = merged().filter(function (o) { return window.mcKey(o.equipmentNo) === n && o.range; })[0];
+    if (n) $('mo-range').value = f ? f.range : (X.mc[n] && X.mc[n][5]) || '';
   };
   $('mo-save').onclick = function () {
     var res;
@@ -292,7 +298,7 @@ function importForm() {
   modal('Import orders (Excel / CSV)',
     '<p class="cp-info">Satu baris = satu order preventif. Judul kolom sama dengan tabel: Plant, Order, Machine, Description, Range, Planned Start, Planned Finish, Actual Start, Actual Finish, Status. ' +
     'Wajib: Plant, Machine, Description, Planned Start. Order boleh kosong (nomor dibuat otomatis berurutan). ' +
-    'Machine: nomor atau nomor + nama (12194 atau 12194 CNC LATHE). Description: Annual Check Machine / Calibration / Penggantian Meshbelt / Penggantian Filter Dust Collector, atau tulis sendiri pekerjaannya (menjadi Other). ' +
+    'Machine: nomor atau nomor + nama (12194 atau 12194 CNC LATHE; mesin utility memakai tag, mis. P1-1/F2 atau AC 16). Description: Annual Check Machine / Calibration / Penggantian Meshbelt / Penggantian Filter Dust Collector, atau tulis sendiri pekerjaannya (menjadi Other). ' +
     'Status: Planned (kosong), In Progress (perlu Actual Start), atau Completed (perlu Actual Start dan Actual Finish); Cancelled lewat Cancel order di pop-up Detail. ' +
     'Tanggal boleh 2026-12-20 atau 20/12/2026. Order yang sudah ada (nomor sama, atau mesin + Planned Start + Description sama) dilewati.</p>' +
     '<p><button type="button" class="rp-b blue" id="mo-tpl">Unduh template CSV</button></p>' +

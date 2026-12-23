@@ -17,8 +17,8 @@ function esc(s) { return window.Dummy.e(s == null ? '' : String(s)); }
 function inv() { return window.DemoData.materials || []; }
 function find(plant, code) { var m = inv(), i; for (i = 0; i < m.length; i++) if (m[i].plant === plant && m[i].material === code) return m[i]; return null; }
 function related(o) {
-  var n = String(o.equipmentNo).slice(-5);
-  return inv().filter(function (m) { return m.plant === o.plant && m.machine && String(m.machine).slice(-5) === n; });
+  var n = window.mcKey(o.equipmentNo);
+  return inv().filter(function (m) { return m.plant === o.plant && m.machine && window.mcKey(m.machine) === n; });
 }
 function row(code, desc, qty, m, x) {
   var low = m && qty !== '-' && m.actual < qty;

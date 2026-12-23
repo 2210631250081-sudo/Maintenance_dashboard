@@ -16,7 +16,7 @@ function draw(id, cfg) {
   ch[id] = new Chart($(id), cfg);
 }
 function opt(t) { var a = { ticks: { fontSize: 11 } }; return { responsive: true, maintainAspectRatio: false, title: { display: true, text: t, fontSize: 13, padding: 6 }, legend: { display: false }, scales: { xAxes: [a], yAxes: [a] } }; }
-function mno(o) { return String(o.equipmentNo).slice(-5); }
+function mno(o) { return window.mcKey(o.equipmentNo); }
 function mach() {
   var f = $('sm-fac').value, l = $('sm-line').value, n = $('sm-no').value;
   return Object.keys(X.perf).filter(function (k) { var m = X.mc[k]; return m && (!f || X.plantOf(k) == f) && (!l || m[4] == l) && (!n || k == n); });

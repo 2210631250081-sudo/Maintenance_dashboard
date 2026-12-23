@@ -106,7 +106,7 @@
     inventoryFilterSig: '',
     calendarFilterSig: '',
     calendar: {
-      ym: Calc.orderMonths()[0],
+      ym: Calc.orderMonths()[0] || new Date().toISOString().slice(0, 7),
       selectedDate: null
     },
     activeTab: 'rc',
@@ -527,7 +527,7 @@
     { k: 'plant', l: 'Plant', f: function (r) { return PLANT_NAMES[r.plant] || r.plant; } },
     { k: 'order', l: 'Order' },
     { k: 'equipmentNo', l: 'Machine', f: function (r) {
-        var no = String(r.equipmentNo).slice(-5);
+        var no = window.mcKey(r.equipmentNo);
         return escapeHtml(Dummy.machineLabel(no, r.machineName || (Dummy.mc[no] || [])[0]));
     } },
     { k: 'description', l: 'Description', f: function (r) { return r.description ? escapeHtml(r.description) : '-'; } },
@@ -558,7 +558,7 @@
   /* Filter bertingkat: Plant -> Section -> Mesin (tanpa tombol filter; kalender langsung menyesuaikan).
      Section = kolom Section dari Google Sheet; kalau kosong (salinan offline) dipakai Line mesin. */
   function mcf() { return state.mcf || (state.mcf = { plant: '', line: '', mach: '' }); }
-  function machNo(o) { return String(o.equipmentNo).slice(-5); }
+  function machNo(o) { return window.mcKey(o.equipmentNo); }
   var SEC_FORGING = 'M/ME1 FORGING HT', SEC_F12 = 'M/ME1 FACTORY 1 & 2', SEC_F3 = 'M/ME1 FACTORY 3', SEC_KRW = 'M/ME2 Karawang';
   var PLANT_SECTIONS = { '6410': [SEC_FORGING, SEC_F12, SEC_F3], '6420': [SEC_KRW] };   /* daftar tetap Plant -> Section */
   /* Section: dari kolom Section (Google Sheet) kalau ada; kalau kosong (salinan offline) ditentukan dari plant, pabrik dan line mesin */
@@ -719,7 +719,7 @@
     var out = [];
 
     list.forEach(function (order) {
-      var no = String(order.equipmentNo).slice(-5);
+      var no = window.mcKey(order.equipmentNo);
       var g = byNo[no];
 
       if (!g) {
@@ -1155,7 +1155,7 @@
         DemoData.materials = res.materials;
 
         if (Calc.orderMonths().indexOf(state.calendar.ym) < 0) {
-          state.calendar.ym = Calc.orderMonths()[0];
+          state.calendar.ym = Calc.orderMonths()[0] || new Date().toISOString().slice(0, 7);
           state.calendar.selectedDate = null;
         }
 

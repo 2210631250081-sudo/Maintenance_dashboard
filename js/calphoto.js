@@ -53,7 +53,7 @@ function slot(o, s, label, date) {
     '</div><label class="cp-add">+ Foto ' + label + '<input type="file" accept="image/*" multiple hidden data-up="' + s + '" data-no="' + no + '"></label></div>';
 }
 function block(o) {
-  var r = rec(o.order), st = window.OrderStatus(o), n = String(o.equipmentNo).slice(-5), m = X.mc[n] || [], rm = r.remark || o.remark || '';
+  var r = rec(o.order), st = window.OrderStatus(o), n = window.mcKey(o.equipmentNo), m = X.mc[n] || [], rm = r.remark || o.remark || '';
   return '<div class="cp-blk"><h4>Order ' + X.e(o.order) + ' <span class="pill pill-' + st.replace(' ', '') + '">' + st + '</span></h4>' +
     '<div class="cp-info">Machine: ' + X.e(X.machineLabel(n, o.machineName || m[0])) + '</div>' +
     window.McOrders.deleteHtml(o) + window.McExt.infoHtml(o) +
@@ -143,7 +143,7 @@ function dayDraw() {
   var os = (X.covering && dayKey) ? X.covering(dayKey) : [], dt = new Date(dayKey + 'T00:00:00Z');
   $('cd-t').textContent = DAY_NAMES[dt.getUTCDay()] + ', ' + fd(dayKey) + ' - ' + os.length + ' order';
   $('cd-b').innerHTML = os.length ? os.map(function (o) {
-    var st = window.OrderStatus(o), n = String(o.equipmentNo).slice(-5), no = X.e(o.order);
+    var st = window.OrderStatus(o), n = window.mcKey(o.equipmentNo), no = X.e(o.order);
     return '<div class="cd-r" data-open="' + no + '"><div><b>' + X.e(X.machineLabel(n, o.machineName || (X.mc[n] || [])[0])) + '</b>' +
       '<span>Order ' + no + ' <span class="pill" style="background:' + STATUS_COLOR[st] + '">' + st + '</span></span>' +
       (o.description ? '<span>' + X.e(o.description) + '</span>' : '') + '</div>' +
