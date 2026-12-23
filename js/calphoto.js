@@ -145,7 +145,7 @@ function dayDraw() {
   $('cd-b').innerHTML = os.length ? os.map(function (o) {
     var st = window.OrderStatus(o), n = window.mcKey(o.equipmentNo), no = X.e(o.order);
     return '<div class="cd-r" data-open="' + no + '"><div><b>' + X.e(X.machineLabel(n, o.machineName || (X.mc[n] || [])[0])) + '</b>' +
-      '<span>Order ' + no + ' <span class="pill" style="background:' + STATUS_COLOR[st] + '">' + st + '</span></span>' +
+      '<span>Order ' + no + ' <span class="pill" style="background:' + STATUS_COLOR[st] + '">' + st + '</span>' + (window.McExt.resched(o) ? '<span class="tag-rs">↻ Reschedule</span>' : '') + '</span>' +
       (o.description ? '<span>' + X.e(o.description) + '</span>' : '') + '</div>' +
       '<div class="cd-a"><button type="button" class="rp-b blue" data-open="' + no + '">Buka detail</button></div></div>';
   }).join('') : '<p class="cp-info">Tidak ada maintenance pada tanggal ini.</p>';

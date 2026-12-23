@@ -537,8 +537,8 @@
     { k: 'actStart', l: 'Actual Start', f: function (r) { return r.actStart ? formatDate(r.actStart) : '-'; } },
     { k: 'actFinish', l: 'Actual Finish', f: function (r) { return r.actFinish ? formatDate(r.actFinish) : '-'; } },
     { k: 'delay', l: 'Delay', f: function (r) { var d = window.McExt.delay(r); return d == null ? '-' : (d > 0 ? '+' : '') + d + ' hari'; } },
-    { k: 'status', l: 'Status', f: function (r) { return renderPill(window.OrderStatus(r)); } },
-    {
+            { k: 'status', l: 'Status', f: function (r) { return renderPill(window.OrderStatus(r)) + (window.McExt.resched(r) ? ' <span class="tag-rs">↻ Reschedule</span>' : ''); } },
+     {
       k: 'remark',
       l: 'Remark',
       f: function (r) {
@@ -753,8 +753,8 @@
         (dateStr === state.calendar.selectedDate ? ' sel' : '');
 
       var namesHtml = machines.slice(0, CALENDAR_MAX_NAMES).map(function (m) {
-        var label = escapeHtml(Dummy.machineLabel(m.no, m.name));
-        return '<div class="cd-m st-' + m.status.replace(' ', '') + '" title="' + label + ' | ' + m.status + '">' + label + '</div>';
+        var label = (m.orders.some(window.McExt.resched) ? '↻ ' : '') + escapeHtml(Dummy.machineLabel(m.no, m.name));
+                return '<div class="cd-m st-' + m.status.replace(' ', '') + (m.orders.some(window.McExt.resched) ? ' rs' : '') + '" title="' + label + ' | ' + m.status + '">' + label + '</div>';
       }).join('');
 
       var moreHtml = machines.length > CALENDAR_MAX_NAMES
