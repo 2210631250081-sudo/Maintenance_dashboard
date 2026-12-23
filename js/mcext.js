@@ -176,6 +176,6 @@ function exp() {
 
 function init() { if ($('mo-exp')) $('mo-exp').onclick = exp; }
 
-window.McExt = { hasEdit: function (no) { var e = ext[no]; return !!e && Object.keys(e).some(function (k) { return k !== 'hist' && k !== 'rs' && k !== 'pend'; }); }, pend: pend, settle: settle, status: status, rank: RANK, delay: delay, apply: apply, can: can, canEdit: canEdit, form: form, cancel: cancel, log: log, flush: flush, infoHtml: infoHtml, histHtml: histHtml, descHtml: descHtml, descBind: descBind, descVal: descVal, drop: drop, resched: function (o) { return ((ext[o.order] || {}).rs > 0 || (o.origStart && o.origStart !== o.plannedStart)) ? 1 : 0; } };
+window.McExt = { hasEdit: function (no) { var e = ext[no]; return !!e && Object.keys(e).some(function (k) { return k !== 'hist' && k !== 'rs' && k !== 'pend'; }); }, pend: pend, settle: settle, status: status, rank: RANK, delay: delay, apply: apply, can: can, canEdit: canEdit, form: form, cancel: cancel, log: log, flush: flush, infoHtml: infoHtml, histHtml: histHtml, descHtml: descHtml, descBind: descBind, descVal: descVal, drop: drop, resched: function (o) { if (o.origStart) return o.origStart !== o.plannedStart ? 1 : 0; return (ext[o.order] || {}).rs > 0 ? 1 : 0; } };
 init();
 })();

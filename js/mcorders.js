@@ -105,7 +105,8 @@ function mk(r, remote) {   /* remote = order dari Sheets: status Cancelled boleh
     description: ds, plannedStart: st, plant: plant, finish: fi || null, actStart: as, actFinish: af,
     range: String(r.range || '').trim() || null, status: s === 'Completed' ? 'Complete' : 'Overdue / Not Complete', mstatus: s, machineName: name,
     factory: mc ? mc[1] : null, line: mc ? mc[2] : null, section: null, local: true,
-    cancelReason: remote && s === 'Cancelled' ? String(r.cancel_reason || '').trim() : ''
+    cancelReason: remote && s === 'Cancelled' ? String(r.cancel_reason || '').trim() : '',
+    origStart: filled(r.original_start) ? iso(r.original_start) : ''
   } };
 }
 function key(o) { return window.mcKey(o.equipmentNo) + '|' + o.plannedStart + '|' + String(o.description || '').toLowerCase(); }
@@ -119,6 +120,7 @@ function toPayload(o) {
     machine_name: o.machineName || '',
     description: o.description || '',
     range: o.range || '',
+    original_start: o.origStart || '',
     planned_start: o.plannedStart || '',
     finish: o.finish || '',
     actual_start: o.actStart || '',
@@ -323,7 +325,7 @@ window.McOrders = {
   pushEdit: pushEdit,
   mergeRemote: function (remoteOrders) {
     if (!Array.isArray(remoteOrders) || !remoteOrders.length) return;
-    var at = {}, changed = false, retry = [], KEYS = ['plannedStart', 'finish', 'actStart', 'actFinish', 'mstatus', 'status', 'description', 'cancelReason'];
+    var at = {}, changed = false, retry = [], KEYS = ['plannedStart', 'finish', 'actStart', 'actFinish', 'mstatus', 'status', 'description', 'cancelReason', 'origStart'];
     local.forEach(function (o, i) { at[String(o.order)] = i; });
     remoteOrders.forEach(function (r) {
       if (!r || !r.order) return;
